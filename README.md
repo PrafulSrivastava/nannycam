@@ -26,6 +26,7 @@ The first run installs everything. Then open http://localhost:8080 with the pass
 
 1. Run `./start.sh check` once. It creates `.env` and tests each part.
 2. In `.env`, set `VIDEO_SOURCE` to a webcam number (`0`) or a stream (`rtsp://user:password@192.168.1.20:554/stream`).
+   Put the camera close to the child, in a well-lit room. [Distance and darkness matter a lot](#where-it-fails-most).
 3. Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`, or `WEBHOOK_URL`. The file says how to get them.
 4. Run `./start.sh test-alert`, and check that your phone gets it.
 5. Run `./start.sh`.
@@ -76,7 +77,18 @@ We checked the shipped model (`v7f11`) on public photos from Open Images. These 
 
 Those are single pictures. The alert logic adds up evidence over minutes, which removes brief mistakes. It cannot remove a mistake the model makes about a scene every time. **Test it in your own room**, with and without an adult, before you trust it with anything.
 
-Not tested: night vision, several cameras, long unattended runs of days, and crying against speech or television.
+### Where it fails most
+
+A second check of the same model, on a different set of public photos, found two serious weak spots:
+
+- **Small or distant children.** When a child filled less than a fifth of the picture height, the model found only 34% of them. From a fifth to about a third, it found 77%. This test shrank photos onto pictures of empty rooms.
+- **Night.** In simulated night pictures (grey, darkened, with added noise), it correctly found only 4% of children under about four. This was not real infrared footage, which is untested. **Do not rely on Nannycam in the dark or with a night-vision picture.**
+
+When the model does not find the child, no "alone" alert is sent, and nothing warns you that the child was missed.
+
+**Place the camera close to the child**, so that the child fills at least a third of the picture height, and keep the room well lit. Avoid a wide view from a high corner. Make sure an adult in the room would be in view too. Then check on the dashboard that the child is marked "in view" everywhere they play or sleep.
+
+Not tested: real infrared night vision, several cameras, long unattended runs of days, and crying against speech or television.
 
 **Hit and shake detection is an unvalidated experiment.** The code is in `nannycam/impact` for research. Monitoring does not use it, and no setting turns it on.
 
