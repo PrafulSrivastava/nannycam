@@ -229,3 +229,14 @@ def test_a_recording_uses_the_same_decisions():
     result = analyze(config, frames, Detector(), "clip")
     assert [round(a["time"]) for a in result["alerts"]] == [70]
     assert result["alerts"][0]["jpeg"][:2] == b"\xff\xd8"
+
+
+def test_hit_and_shake_detection_is_not_connected():
+    """It is unvalidated, so nothing the monitor loads may reach it."""
+    import subprocess
+    import sys
+
+    code = ("import sys, nannycam.monitor, nannycam.cli, nannycam.dashboard;"
+            "print([m for m in sys.modules if m.startswith('nannycam.impact')])")
+    done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert done.stdout.strip() == "[]", done.stderr

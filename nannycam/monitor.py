@@ -309,7 +309,7 @@ class Monitor:
             message=message,
             metadata={
                 "camera": self.camera,
-                "local_time": time.strftime("%a %d %b, %H:%M:%S"),
+                "local_time": time.strftime("%a %d %b, %H:%M:%S %Z"),
                 "ask_feedback": ask,
                 **metadata,
             },

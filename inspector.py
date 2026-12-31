@@ -45,6 +45,8 @@ import streamlit as st
 _ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(_ROOT))
 
+from nannycam.capture import FileSource, LiveSource, redact  # noqa: E402
+from nannycam.config import ConfigError, PipelineConfig, load_config  # noqa: E402
 from nannycam.detect import PersonBabyDetector, registry  # noqa: E402
 from nannycam.isolation.accumulator import IsolationAccumulator, IsolationStage  # noqa: E402
 from nannycam.isolation.evidence import AdultState, AdultStateEstimator  # noqa: E402
@@ -177,31 +179,22 @@ def detect_pass(clip: str, model_path: str, imgsz: int, conf: float, fps: float)
     a gigabyte in the cache - the same reasoning as the production ring buffer.
     """
     detector = PersonBabyDetector(model_path, confidence_threshold=conf, device="cpu")
-    cap = cv2.VideoCapture(clip)
-    src_fps = cap.get(cv2.CAP_PROP_FPS) or 30.0
-    total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
-    step = max(1, round(src_fps / fps))
+    source = FileSource(clip, fps)
+    total = source.duration
 
     samples: list[Sample] = []
     progress = st.progress(0.0, text="Running the detector (cached after this)…")
-    for n, i in enumerate(range(0, total, step)):
-        cap.set(cv2.CAP_PROP_POS_FRAMES, i)
-        ok, bgr = cap.read()
-        if not ok:
-            continue
-        timestamp = len(samples) / fps
-        frame = Frame(index=len(samples), timestamp=timestamp, bgr=bgr)
+    for frame in source:
         samples.append(
             Sample(
-                index=len(samples),
-                timestamp=timestamp,
+                index=frame.index,
+                timestamp=frame.timestamp,   # position in the file, not a count
                 detections=list(detector.detect(frame)),
-                jpeg=cv2.imencode(".jpg", bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(),
+                jpeg=cv2.imencode(".jpg", frame.bgr, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes(),
             )
         )
         if total:
-            progress.progress(min(1.0, (i + step) / total))
-    cap.release()
+            progress.progress(min(1.0, frame.timestamp / total))
     progress.empty()
     return samples
 
@@ -554,15 +547,21 @@ def save_correction(root: Path, index: int, bgr, out) -> None:
     (root / "labels" / f"{stem}.txt").write_text("\n".join(lines) + ("\n" if lines else ""))
 
 
-def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> None:
+def render_live(source: int | str, label: str, p: dict) -> None:
     """Stream a live source through the pipeline, exactly as production would.
 
     This is the only path that exercises real streaming: variable frame arrival,
     inference that may not keep up with the camera, and a ring buffer filling in
     real time. Everything else in this workbench replays a file.
+
+    It runs until stopped and survives a camera that drops out, but it lives in a
+    browser tab and sends nothing. Watching a real child is ``nannycam run``.
     """
-    cap = open_source(source)
-    if not cap.isOpened():
+    camera = LiveSource(str(source)).start()
+    with st.spinner(f"Opening {label}"):
+        first = camera.read(timeout=15.0)
+    if first is None:
+        camera.close()
         st.error(f"Could not open **{label}**.")
         if platform.system() == "Darwin":
             st.markdown(
@@ -606,6 +605,7 @@ def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> N
     index = 0
     interval = 1.0 / p["fps"]
     next_due = started
+    offline_box = st.empty()
 
     st.caption(
         "Use the **Stop** control in the Streamlit toolbar (top right) to end early. "
@@ -614,18 +614,18 @@ def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> N
     )
 
     try:
-        while time.monotonic() - started < max_seconds:
-            ok, bgr = cap.read()
-            if not ok:
-                st.warning("Stream ended or dropped a frame it could not recover.")
-                break
+        while True:
+            time.sleep(max(0.0, next_due - time.monotonic()))
+            next_due = max(next_due + interval, time.monotonic())
+            frame = camera.read(timeout=1.0)
+            if frame is None:
+                if camera.seconds_since_frame > 5:
+                    offline_box.error(f"No picture ({camera.last_error}). Reconnecting…")
+                continue
+            offline_box.empty()
 
-            now = time.monotonic()
-            if now < next_due:
-                time.sleep(max(0.0, next_due - now))
-            next_due += interval
-
-            elapsed = time.monotonic() - started
+            bgr = frame.bgr
+            elapsed = frame.timestamp - started
             out = pipeline.process(Frame(index=index, timestamp=elapsed, bgr=bgr))
             index += 1
 
@@ -650,6 +650,8 @@ def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> N
                 annotated_writer.write(cv2.cvtColor(annotated, cv2.COLOR_RGB2BGR))
 
             history.append({"t": elapsed, "credit": out.credit_seconds})
+            del history[:-3000]
+            del events[:-100]
             for alert in out.alerts:
                 events.append({"t": f"{elapsed:.1f}s", "kind": f"tier {alert.tier}",
                                "detail": alert.message})
@@ -683,7 +685,7 @@ def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> N
                 event_box.dataframe(pd.DataFrame(events[-12:]), hide_index=True,
                                     use_container_width=True)
     finally:
-        cap.release()
+        camera.close()
         pipeline.close()
         for writer in (raw_writer, annotated_writer):
             if writer is not None:
@@ -716,7 +718,21 @@ def render_live(source: int | str, label: str, p: dict, max_seconds: float) -> N
 # ---------------------------------------------------------------------------
 
 
+def _within(value: float, low: float, high: float) -> float:
+    return float(min(high, max(low, value)))
+
+
+def settings() -> PipelineConfig:
+    """Sliders start where the monitor is set, so the two agree until you move one."""
+    try:
+        return load_config()
+    except ConfigError as exc:
+        st.sidebar.warning(f"Using defaults. {exc}")
+        return PipelineConfig(_env_file=None)
+
+
 def sidebar() -> dict:
+    cfg = settings()
     st.sidebar.header("Source")
     mode = st.sidebar.radio(
         "Mode", ["Recorded clip", "Live camera / RTSP"],
@@ -724,7 +740,7 @@ def sidebar() -> dict:
              "and is the only path that exercises real streaming behaviour.",
     )
 
-    clip, live_source, live_label, max_seconds = None, None, "", 60.0
+    clip, live_source, live_label = None, None, ""
     if mode == "Recorded clip":
         try:
             from model_training import config as tconfig
@@ -735,7 +751,7 @@ def sidebar() -> dict:
 
         uploaded = st.sidebar.file_uploader("Upload a video", type=["mp4", "mov", "avi", "mkv"])
         if uploaded is not None:
-            tmp = Path(tempfile.gettempdir()) / uploaded.name
+            tmp = Path(tempfile.gettempdir()) / Path(uploaded.name).name
             tmp.write_bytes(uploaded.getbuffer())
             clip = tmp
         elif presets:
@@ -763,8 +779,7 @@ def sidebar() -> dict:
             )
         else:
             url = st.sidebar.text_input("Stream URL", value="rtsp://")
-            live_source, live_label = url, url
-        max_seconds = st.sidebar.slider("Run for (seconds)", 10.0, 600.0, 60.0, 10.0)
+            live_source, live_label = url, redact(url)
         with st.sidebar.expander("Capture for training", expanded=False):
             capture = st.checkbox("Save frames + predictions", value=False)
             st.caption(
@@ -805,7 +820,6 @@ def sidebar() -> dict:
     p = {
         "clip": clip, "model": model, "fps": fps, "conf": conf,
         "mode": mode, "live_source": live_source, "live_label": live_label,
-        "max_seconds": max_seconds,
         "capture": locals().get("capture", False),
         "capture_dir": locals().get("capture_dir", ""),
         "record_raw": locals().get("record_raw", False),
@@ -826,10 +840,10 @@ def sidebar() -> dict:
         p["grace"] = st.slider("Child-absent grace (s)", 1.0, 120.0, 30.0, 1.0)
 
     with st.sidebar.expander("Escalation ladder", expanded=True):
-        p["possible"] = st.slider("POSSIBLE (s)", 1.0, 120.0, 15.0, 1.0)
-        p["probable"] = st.slider("PROBABLE (s)", 2.0, 300.0, 60.0, 1.0)
-        p["confirmed"] = st.slider("CONFIRMED (s)", 3.0, 600.0, 120.0, 5.0)
-        p["escalated"] = st.slider("ESCALATED (s)", 4.0, 1800.0, 600.0, 10.0)
+        p["possible"] = st.slider("POSSIBLE (s)", 1.0, 300.0, _within(cfg.ladder_possible_seconds, 1, 300), 0.5)
+        p["probable"] = st.slider("PROBABLE (s)", 2.0, 900.0, _within(cfg.ladder_probable_seconds, 2, 900), 1.0)
+        p["confirmed"] = st.slider("CONFIRMED (s)", 3.0, 1800.0, _within(cfg.ladder_confirmed_seconds, 3, 1800), 1.0)
+        p["escalated"] = st.slider("ESCALATED (s)", 4.0, 3600.0, _within(cfg.ladder_escalated_seconds, 4, 3600), 1.0)
         rungs = [p["possible"], p["probable"], p["confirmed"], p["escalated"]]
         if any(b <= a for a, b in zip(rungs, rungs[1:])):
             st.error("Ladder thresholds must strictly increase.")
@@ -888,7 +902,7 @@ def main() -> None:
                         column.image(jpeg, caption=f"index {index} · {label} · {note}",
                                      use_container_width=True)
         if go:
-            render_live(p["live_source"], p["live_label"], p, p["max_seconds"])
+            render_live(p["live_source"], p["live_label"], p)
         elif not identify:
             st.info("Set your parameters in the sidebar, then start the run.")
         return

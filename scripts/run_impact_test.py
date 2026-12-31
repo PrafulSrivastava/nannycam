@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Run the impact gate against every clip in test-fixtures/ (Dev Plan Step 1.9).
+"""EXPERIMENT. Hit and shake detection does not work well enough to rely on.
+
+It has never been validated: there is no lawful footage to measure it on. The monitor
+does not run it, cannot be configured to run it, and sends no alert from it.
+
+Run the impact gate against every clip in test-fixtures/ (Dev Plan Step 1.9).
 
 Labels each clip "violence_sim" or "normal_care" by filename, runs the full
 detect -> track -> pose -> impact-gate chain, and reports whether the gate
@@ -145,6 +150,7 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = _parse_args()
+    print(__doc__.splitlines()[0], file=sys.stderr)
     fixtures_dir = Path(args.fixtures_dir)
     clips = sorted(fixtures_dir.glob("*.mp4"))
     if not clips:

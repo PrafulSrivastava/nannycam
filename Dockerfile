@@ -3,7 +3,7 @@ FROM python:3.12-slim
 # ffmpeg reads camera sound; libgl1 and libglib2.0-0 are for OpenCV; libportaudio2
 # is for a microphone.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg libgl1 libglib2.0-0 libportaudio2 \
+    && apt-get install -y --no-install-recommends ffmpeg libgl1 libglib2.0-0 libportaudio2 tzdata \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

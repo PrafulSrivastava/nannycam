@@ -1,5 +1,8 @@
 """Baby-alone (isolation) detection — the Stage-1 anchor feature.
 
+.. deprecated:: Superseded by ``nannycam.isolation``. One adult-looking frame resets
+   this timer. Nothing in the product uses it; it stays for older scripts and tests.
+
 'Baby alone' = a baby is present in frame with no adult, continuously, for
 longer than a configurable duration. The logic is deliberately source-agnostic:
 it consumes frames from :class:`~nannycam.capture.FrameGrabber`, which reads an
