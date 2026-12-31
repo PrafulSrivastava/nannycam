@@ -2,92 +2,26 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Nannycam: know when a child has been left alone</title>
-<meta name="description" content="Nannycam runs on your computer, watches a room through your own camera, and messages you when a child seems to have been alone too long.">
-<link rel="stylesheet" href="style.css">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nannycam: you trust your nanny, you still wonder</title>
+<meta name="description" content="Coming soon. Watches through the camera you already have and messages you when something looks wrong with your child, so you can check. Join early access.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Nannycam: you trust your nanny, you still wonder">
+<meta property="og:description" content="Coming soon. A message on your phone when your child is left alone or cries with nobody there. Join early access.">
+<meta property="og:url" content="https://nannycam.benchmarkeverything.com/">
+<meta property="og:image" content="https://nannycam.benchmarkeverything.com/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#fdf6f1">
+<link rel="icon" href="/icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="/icon.svg" type="image/svg+xml" sizes="any">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="preload" href="/fonts/fraunces-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script src="/theme.js"></script>
 </head>
 <body>
-<header class="wrap">
-  <strong class="name">Nannycam</strong>
-  <nav><a href="#limits">Limits</a> <a href="#privacy">Privacy</a> <a href="https://github.com/aypen-git/nannycam">GitHub</a></nav>
-</header>
-
-<main>
-<section class="wrap hero">
-  <div>
-    <h1>Know when a child has been left alone.</h1>
-    <p class="lead">Nannycam watches a room through a camera you already own. If a child seems to have been alone longer than you allow, your phone gets a message with a picture.</p>
-    <p><a class="button" href="#try">Try the demo</a></p>
-    <p class="small">An aid to supervision. It makes mistakes and never replaces a person.</p>
-  </div>
-  <figure class="phone" aria-label="Example of an alert message">
-    <div class="msg">
-      <img src="room.jpg" alt="A drawn room. A box marked child surrounds a cartoon toddler on a rug.">
-      <p>Nursery: a child appears to be alone, for about 5 minutes. A second look at the footage found no adult either. This is an automatic check and it can be wrong. Please look for yourself.</p>
-      <div class="keys"><span>False alarm</span><span>It was real</span></div>
-    </div>
-    <figcaption class="small">The message, with a picture from the demo room.</figcaption>
-  </figure>
-</section>
-
-<section class="band">
-  <div class="wrap">
-    <h2>It tells you when it stops working, too</h2>
-    <p class="lead">Silence should mean that all is well. So Nannycam also messages you when:</p>
-    <ul class="faults">
-      <li>the camera goes offline, or its picture freezes</li>
-      <li>the picture is too dark, blurred or covered to read</li>
-      <li>the computer is too slow to keep up</li>
-      <li>the microphone goes quiet, if you use crying alerts</li>
-      <li>monitoring starts or stops</li>
-    </ul>
-    <p>Lost cameras are reconnected automatically. Messages that cannot be sent are kept and retried.</p>
-  </div>
-</section>
-
-<section class="wrap split">
-  <div>
-    <h2>One dashboard, on your computer</h2>
-    <p>See the room, how long the child has been alone, and every past alert. Mark the false alarms. It needs a password, and only your computer can open it unless you change that.</p>
-    <h3>Crying alerts, if you want them</h3>
-    <p>Turn on sound and Nannycam also tells you when a baby has cried for a while with no adult in view. Sound is checked in memory and never saved.</p>
-  </div>
-  <figure><img src="demo.gif" width="720" height="608" alt="The dashboard. An adult leaves a drawn room, the alone timer fills, and two alerts appear."><figcaption class="small">Demo mode: a drawn room and scripted detections, with shorter times than normal.</figcaption></figure>
-</section>
-
-<section class="wrap" id="limits">
-  <h2>What it gets wrong</h2>
-  <p class="lead">We would rather you knew this before you install it.</p>
-  <table>
-    <tr><th scope="row">77%</th><td>of 347 public photos of children without an adult were read correctly.</td></tr>
-    <tr><th scope="row">20%</th><td>of 400 photos with a child and an adult were wrongly read as a child alone.</td></tr>
-    <tr><th scope="row">34 of 40</th><td>recordings of a crying baby were recognised. None of 360 other sounds were mistaken for crying.</td></tr>
-  </table>
-  <h3>It often misses small or distant children</h3>
-  <p>When a child filled less than a fifth of the picture height, it found only 34% of them, in a test with shrunken photos. Place the camera close, so the child fills at least a third of the picture height. Avoid a wide view from a high corner.</p>
-  <h3>Do not rely on it in the dark</h3>
-  <p>In simulated night pictures, it correctly found only 4% of children under about four. That was not real infrared footage, which we have not tested. Keep the room well lit.</p>
-  <p>If it does not find the child, it sends no "alone" alert.</p>
-  <h3>Test it in your room</h3>
-  <p>The photos are ordinary snapshots, not nursery cameras, so your room will differ. Test it there first. Nannycam sees only the room its camera points at. It does not detect hitting, shaking or any other abuse.</p>
-</section>
-
-<section class="wrap" id="privacy">
-  <h2>Your video stays home</h2>
-  <p>Video is analysed on your own computer. A picture leaves it only inside an alert that you set up. Alerts and pictures are deleted after 30 days. Tell the people who are in the room that a camera is watching.</p>
-</section>
-
-<section class="wrap" id="try">
-  <h2>Try it without a camera</h2>
-  <p>You need Python 3.10 to 3.13 and <a href="https://git-lfs.com">Git LFS</a>, on a Mac or Linux.</p>
-  <pre><code>git clone https://github.com/aypen-git/nannycam.git
-cd nannycam
-./start.sh demo</code></pre>
-  <p>Then follow the <a href="https://github.com/aypen-git/nannycam#watch-a-camera">README</a> to connect your camera.</p>
-</section>
-</main>
-
-<footer class="wrap small">Nannycam is an aid to supervision. Never rely on it to keep a child safe.</footer>
+<div id="root"></div>
+<script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
