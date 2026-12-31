@@ -178,6 +178,24 @@ class CameraHealthMonitor:
 
         return alerts
 
+    def report_unreadable(self, timestamp: float, reason: str) -> CameraHealthAlert:
+        """Report footage judged unreadable after the fact, without waiting.
+
+        Used when the verifier clears an episode because its frames could not be
+        read. Something was discarded, so somebody has to be told.
+        """
+        return CameraHealthAlert(
+            kind=HealthEventKind.UNREADABLE,
+            timestamp=timestamp,
+            message=(
+                f"{self.source_label}: the recent picture could not be read, so an "
+                "alone timer was cleared. Please check the camera view."
+            ),
+            source_label=self.source_label,
+            duty_cycle=round(self.duty_cycle, 4),
+            reasons=(reason,),
+        )
+
     def reset(self) -> None:
         self._unhealthy_since = None
         self._notified_unreadable = False

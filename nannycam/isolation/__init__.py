@@ -49,7 +49,12 @@ from nannycam.isolation.accumulator import (
     IsolationStatus,
     StageEvent,
 )
-from nannycam.isolation.evidence import AdultState, AdultStateEstimator, EvidenceSample
+from nannycam.isolation.evidence import (
+    AdultState,
+    AdultStateEstimator,
+    ChildPresenceEstimator,
+    EvidenceSample,
+)
 from nannycam.isolation.health import (
     CameraHealthAlert,
     CameraHealthMonitor,
@@ -76,6 +81,7 @@ __all__ = [
     "AdultStateEstimator",
     "AlertConfidence",
     "CameraHealthAlert",
+    "ChildPresenceEstimator",
     "CameraHealthMonitor",
     "EscalationLadder",
     "EvidenceSample",

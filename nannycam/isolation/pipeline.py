@@ -39,7 +39,12 @@ from typing import Iterator
 
 from nannycam.capture.ring_buffer import FrameRingBuffer
 from nannycam.isolation.accumulator import IsolationAccumulator, IsolationStage, IsolationStatus
-from nannycam.isolation.evidence import AdultState, AdultStateEstimator, EvidenceSample
+from nannycam.isolation.evidence import (
+    AdultState,
+    AdultStateEstimator,
+    ChildPresenceEstimator,
+    EvidenceSample,
+)
 from nannycam.isolation.health import CameraHealthAlert, CameraHealthMonitor
 from nannycam.isolation.ladder import EscalationLadder, IsolationAlert, VerificationOutcome
 from nannycam.isolation.scene import SceneHealthAssessor, measure
@@ -109,6 +114,7 @@ class IsolationPipeline:
         tracker: Tracker | None = None,
         health_monitor: CameraHealthMonitor | None = None,
         ladder: EscalationLadder | None = None,
+        child_presence: ChildPresenceEstimator | None = None,
     ) -> None:
         self.detector = detector
         self.verifier = verifier
@@ -121,6 +127,7 @@ class IsolationPipeline:
         self.scene = scene_assessor or SceneHealthAssessor()
         self.tracker = tracker or Tracker()
         self.estimator = estimator or AdultStateEstimator()
+        self.child_presence = child_presence or ChildPresenceEstimator()
         self.accumulator = accumulator or IsolationAccumulator()
         # The demotion target belongs to the accumulator's scale, not the
         # ladder's. Left to independent defaults the two silently disagree: a
@@ -142,6 +149,7 @@ class IsolationPipeline:
 
         self._executor = ThreadPoolExecutor(max_workers=1) if async_verification else None
         self._pending: Future | None = None
+        self._unreadable_verdict = False
         # The span the credit accrued over, which is what verification re-reads.
         self._episode_start: float | None = None
 
@@ -163,7 +171,11 @@ class IsolationPipeline:
 
         tracked = self.tracker.update(raw)
         adults = [d.confidence for d in tracked if d.class_name == "adult"]
-        child_present = any(d.class_name == "child" for d in tracked)
+        child_present = self.child_presence.update(
+            frame.timestamp,
+            any(d.class_name == "child" for d in tracked),
+            verdict.healthy,
+        )
 
         adult_state = self.estimator.update(
             EvidenceSample(
@@ -179,6 +191,7 @@ class IsolationPipeline:
             notes.append("stream discontinuity; credit frozen")
         self._track_episode(status)
 
+        self._unreadable_verdict = False
         verification = self._collect_verdict(notes)
         outcome = self.ladder.observe(status)
         notes.extend(outcome.notes)
@@ -188,9 +201,9 @@ class IsolationPipeline:
 
         if outcome.credit_override is not None:
             self.accumulator.set_credit(outcome.credit_override)
-        if outcome.camera_health:
-            health_alerts += tuple(
-                self.health.update(frame.timestamp, False, ("verifier: window unreadable",))
+        if self._unreadable_verdict:
+            health_alerts += (
+                self.health.report_unreadable(frame.timestamp, "verifier: window unreadable"),
             )
         if outcome.near_miss:
             notes.append("near miss retained for training")
@@ -269,6 +282,8 @@ class IsolationPipeline:
         notes.extend(decision.notes)
         if decision.credit_override is not None:
             self.accumulator.set_credit(decision.credit_override)
+        if decision.camera_health:
+            self._unreadable_verdict = True
         if decision.near_miss:
             notes.append("near miss retained for training")
 

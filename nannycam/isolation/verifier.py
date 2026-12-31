@@ -48,6 +48,11 @@ MIN_FRAMES = 15
 # most of it being unreadable means the credit rests on nothing.
 DEGRADED_FRACTION = 0.5
 
+# Re-reads share the CPU with the live path. Above this many frames the window is
+# sampled evenly: the estimator judges fractions of a window, so an even sample
+# carries the same evidence at a bounded cost.
+MAX_FRAMES = 150
+
 
 @dataclass(frozen=True)
 class VerificationResult:
@@ -85,6 +90,7 @@ class RetrospectiveVerifier:
             verification so a camera's long-run baseline cannot mask a window
             that was locally unreadable.
         min_frames: Below this the verdict is INCONCLUSIVE regardless.
+        max_frames: Above this the window is sampled evenly.
     """
 
     def __init__(
@@ -94,12 +100,14 @@ class RetrospectiveVerifier:
         scene_assessor: SceneHealthAssessor | None = None,
         min_frames: int = MIN_FRAMES,
         degraded_fraction: float = DEGRADED_FRACTION,
+        max_frames: int = MAX_FRAMES,
     ) -> None:
         self.detector = detector
         self.estimator_factory = estimator_factory
         self.scene_assessor = scene_assessor
         self.min_frames = min_frames
         self.degraded_fraction = degraded_fraction
+        self.max_frames = max_frames
 
     def verify(self, buffer, start_s: float, end_s: float) -> VerificationResult:
         """Re-examine ``[start_s, end_s]`` and return a verdict.
@@ -125,6 +133,10 @@ class RetrospectiveVerifier:
                 frames_examined=len(frames),
                 notes=(f"only {len(frames)} frames in window, need {self.min_frames}",),
             )
+
+        if len(frames) > self.max_frames:
+            step = len(frames) / self.max_frames
+            frames = [frames[int(i * step)] for i in range(self.max_frames)]
 
         observations = [(f, self.detector.detect(f)) for f in frames]
 

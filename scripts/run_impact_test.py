@@ -65,7 +65,7 @@ def run_clip(
     tier1_minutes: float = 5.0,
     tier2_minutes: float = 15.0,
     device: str = "cpu",
-    fps: int = 15,
+    fps: float | None = None,
     max_frames: int | None = None,
     skip: int = 1,
 ) -> tuple[ClipImpactResult, list[FrameTrace]]:
@@ -136,7 +136,7 @@ def _parse_args() -> argparse.Namespace:
     p.add_argument("--proximity-radius-px", type=float, default=80.0)
     p.add_argument("--velocity-threshold", type=float, default=120.0)
     p.add_argument("--recoil-window-frames", type=int, default=10)
-    p.add_argument("--fps", type=int, default=15)
+    p.add_argument("--fps", type=float, default=None, help="Default: the file's own rate")
     p.add_argument("--skip", type=int, default=2, help="Run detection/pose every Nth frame (default: 2)")
     p.add_argument("--max-frames", type=int, default=None)
     p.add_argument("--device", default="cpu", choices=["cpu", "mps", "cuda"])

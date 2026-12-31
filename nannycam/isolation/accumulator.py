@@ -160,7 +160,10 @@ class IsolationAccumulator:
         # rather than silently trusting the number that follows it.
         discontinuity = dt > self.max_sample_gap_seconds
         if discontinuity:
-            self._child_last_seen = timestamp if child_present else None
+            # Restart the grace period rather than forgetting the child. With no
+            # last-seen time an empty room after an outage would hold its credit
+            # forever, and the next child to walk in would inherit it.
+            self._child_last_seen = timestamp
             return IsolationStatus(
                 timestamp=timestamp,
                 credit_seconds=round(self._credit, 3),

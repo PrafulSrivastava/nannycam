@@ -167,7 +167,7 @@ class BabyAloneDetector:
 def run_presence(
     source: str,
     detector,
-    fps: int = 15,
+    fps: float | None = None,
     max_frames: int | None = None,
     skip: int = 1,
     adult_classes: tuple[str, ...] = _ADULT_CLASSES,
@@ -246,7 +246,7 @@ def stream_baby_alone(
     tier1_seconds: float,
     tier2_seconds: float,
     notifier: BabyAloneNotifier | None = None,
-    fps: int = 15,
+    fps: float | None = None,
     skip: int = 1,
     source_label: str | None = None,
     adult_classes: tuple[str, ...] = _ADULT_CLASSES,
