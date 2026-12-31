@@ -140,7 +140,7 @@ class LiveSource:
         source: str,
         stall_seconds: float = 30.0,
         frozen_seconds: float = 120.0,
-        max_backoff_seconds: float = 30.0,
+        max_backoff_seconds: float = 5.0,
         opener: Callable[[str], object] = open_capture,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:

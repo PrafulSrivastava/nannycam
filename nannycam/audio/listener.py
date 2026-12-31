@@ -58,7 +58,7 @@ def ffmpeg_windows(source: str, realtime: bool = True) -> Iterator[np.ndarray]:
             yield np.frombuffer(chunk[: len(chunk) // 2 * 2], np.int16).astype(np.float32) / 32768
         if not got:
             detail = process.stderr.read(400).decode(errors="replace").strip()
-            raise RuntimeError(redact(detail) or "this source has no sound")
+            raise RuntimeError(detail.splitlines()[-1] if detail else "this source has no sound")
     finally:
         done.set()
         process.kill()
